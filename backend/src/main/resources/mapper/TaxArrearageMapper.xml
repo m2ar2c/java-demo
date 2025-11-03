@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.taxanalysis.mapper.TaxArrearageMapper">
+
+    <select id="sumPayableTaxAmount" resultType="java.math.BigDecimal">
+        SELECT SUM(payable_tax_amount)
+        FROM tax_arrearage
+    </select>
+
+    <select id="countDistinctTaxpayers" resultType="java.lang.Long">
+        SELECT COUNT(DISTINCT taxpayer_id)
+        FROM tax_arrearage
+    </select>
+
+    <select id="countDistinctProjects" resultType="java.lang.Long">
+        SELECT COUNT(DISTINCT COALESCE(budget_project, '未知'))
+        FROM tax_arrearage
+    </select>
+
+    <select id="countDistinctStatuses" resultType="java.lang.Long">
+        SELECT COUNT(DISTINCT COALESCE(taxpayer_status, '未知'))
+        FROM tax_arrearage
+    </select>
+
+    <select id="countHighRiskTaxpayers" parameterType="java.math.BigDecimal" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM (
+                 SELECT taxpayer_id
+                 FROM tax_arrearage
+                 GROUP BY taxpayer_id
+                 HAVING SUM(payable_tax_amount) &gt; #{threshold}
+             ) AS high_risk
+    </select>
+
+    <select id="selectHighRiskTaxpayers" parameterType="java.math.BigDecimal"
+            resultType="com.example.taxanalysis.dto.HighRiskTaxpayer">
+        SELECT
+            taxpayer_id   AS taxpayerId,
+            taxpayer_name AS taxpayerName,
+            COALESCE(taxpayer_status, '未知') AS taxpayerStatus,
+            SUM(payable_tax_amount) AS totalArrearage,
+            COUNT(*) AS recordCount
+        FROM tax_arrearage
+        GROUP BY taxpayer_id, taxpayer_name, taxpayer_status
+        HAVING SUM(payable_tax_amount) &gt; #{threshold}
+        ORDER BY totalArrearage DESC
+    </select>
+
+    <select id="selectStatusAggregation" resultType="com.example.taxanalysis.dto.StatusAggregation">
+        SELECT
+            COALESCE(taxpayer_status, '未知') AS taxpayerStatus,
+            COUNT(DISTINCT taxpayer_id) AS taxpayerCount,
+            SUM(payable_tax_amount) AS totalArrearage
+        FROM tax_arrearage
+        GROUP BY taxpayer_status
+        ORDER BY totalArrearage DESC
+    </select>
+
+    <select id="selectProjectAggregation" resultType="com.example.taxanalysis.dto.ProjectAggregation">
+        SELECT
+            COALESCE(budget_project, '未知') AS budgetProject,
+            COUNT(DISTINCT taxpayer_id) AS taxpayerCount,
+            SUM(payable_tax_amount) AS totalArrearage
+        FROM tax_arrearage
+        GROUP BY budget_project
+        ORDER BY totalArrearage DESC
+    </select>
+
+</mapper>
