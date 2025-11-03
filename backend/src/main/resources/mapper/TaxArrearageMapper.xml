@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.taxarrearage.mapper.TaxArrearageMapper">
+
+    <resultMap id="GroupAggregationMap" type="com.example.taxarrearage.dto.GroupAggregation">
+        <result column="group_key" property="key" />
+        <result column="count" property="count" />
+        <result column="total_amount" property="totalAmount" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, registration_number, taxpayer_id, taxpayer_name, payment_registration_date,
+        original_tax_officer, payment_certificate_type, budget_project, budget_item, detail_item,
+        payable_tax_amount, tax_period_start, tax_period_end, payment_deadline, registration_authority,
+        industry, payment_status, street_town, adjustment_type, tax_attribute, declaration_attribute,
+        operation_type, check_attribute, declaration_method, tax_authority_branch, tax_authority_name,
+        recorder, immediate_refund_flag, payment_certificate_number, contact_method, tax_type,
+        taxpayer_status, tax_processing_type, investment_info, tax_authority_full_name, current_tax_officer,
+        legal_representative, legal_representative_id, business_address, registration_address, create_by,
+        create_time, update_by, update_time, remark
+    </sql>
+
+    <sql id="Filter_Conditions">
+        <if test="filter != null">
+            <if test="filter.keyword != null and filter.keyword != ''">
+                AND (
+                    taxpayer_name LIKE CONCAT('%', #{filter.keyword}, '%')
+                    OR taxpayer_id LIKE CONCAT('%', #{filter.keyword}, '%')
+                    OR registration_number LIKE CONCAT('%', #{filter.keyword}, '%')
+                )
+            </if>
+            <if test="filter.minPayableTaxAmount != null">
+                AND payable_tax_amount &gt;= #{filter.minPayableTaxAmount}
+            </if>
+            <if test="filter.maxPayableTaxAmount != null">
+                AND payable_tax_amount &lt;= #{filter.maxPayableTaxAmount}
+            </if>
+            <if test="filter.taxpayerStatus != null and filter.taxpayerStatus != ''">
+                AND taxpayer_status = #{filter.taxpayerStatus}
+            </if>
+            <if test="filter.taxpayerStatuses != null and filter.taxpayerStatuses.size() &gt; 0">
+                AND taxpayer_status IN
+                <foreach item="status" collection="filter.taxpayerStatuses" open="(" close=")" separator=",">
+                    #{status}
+                </foreach>
+            </if>
+            <if test="filter.budgetProject != null and filter.budgetProject != ''">
+                AND budget_project = #{filter.budgetProject}
+            </if>
+            <if test="filter.budgetProjects != null and filter.budgetProjects.size() &gt; 0">
+                AND budget_project IN
+                <foreach item="project" collection="filter.budgetProjects" open="(" close=")" separator=",">
+                    #{project}
+                </foreach>
+            </if>
+            <if test="filter.periodStartFrom != null">
+                AND tax_period_start &gt;= #{filter.periodStartFrom}
+            </if>
+            <if test="filter.periodStartTo != null">
+                AND tax_period_start &lt;= #{filter.periodStartTo}
+            </if>
+            <if test="filter.periodEndFrom != null">
+                AND tax_period_end &gt;= #{filter.periodEndFrom}
+            </if>
+            <if test="filter.periodEndTo != null">
+                AND tax_period_end &lt;= #{filter.periodEndTo}
+            </if>
+        </if>
+    </sql>
+
+    <select id="selectTaxArrearages" resultType="com.example.taxarrearage.model.TaxArrearage">
+        SELECT
+        <include refid="Base_Column_List" />
+        FROM tax_arrearage
+        WHERE 1 = 1
+        <include refid="Filter_Conditions" />
+        <if test="orderBy != null and orderBy != ''">
+            ORDER BY ${orderBy}
+        </if>
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countTaxArrearages" resultType="long">
+        SELECT COUNT(1)
+        FROM tax_arrearage
+        WHERE 1 = 1
+        <include refid="Filter_Conditions" />
+    </select>
+
+    <select id="sumPayableTaxAmount" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(payable_tax_amount), 0)
+        FROM tax_arrearage
+        WHERE 1 = 1
+        <include refid="Filter_Conditions" />
+    </select>
+
+    <select id="groupByTaxpayerStatus" resultMap="GroupAggregationMap">
+        SELECT
+            COALESCE(taxpayer_status, '未知') AS group_key,
+            COUNT(1) AS count,
+            COALESCE(SUM(payable_tax_amount), 0) AS total_amount
+        FROM tax_arrearage
+        GROUP BY taxpayer_status
+        ORDER BY total_amount DESC
+    </select>
+
+    <select id="groupByBudgetProject" resultMap="GroupAggregationMap">
+        SELECT
+            COALESCE(budget_project, '未知') AS group_key,
+            COUNT(1) AS count,
+            COALESCE(SUM(payable_tax_amount), 0) AS total_amount
+        FROM tax_arrearage
+        GROUP BY budget_project
+        ORDER BY total_amount DESC
+    </select>
+
+    <select id="groupByOverMillion" resultMap="GroupAggregationMap">
+        SELECT
+            '超过100万' AS group_key,
+            COUNT(1) AS count,
+            COALESCE(SUM(payable_tax_amount), 0) AS total_amount
+        FROM tax_arrearage
+        WHERE payable_tax_amount &gt;= 1000000
+    </select>
+
+    <select id="selectTopTaxpayers" resultType="com.example.taxarrearage.model.TaxArrearage">
+        SELECT
+        <include refid="Base_Column_List" />
+        FROM tax_arrearage
+        WHERE payable_tax_amount IS NOT NULL
+        ORDER BY payable_tax_amount DESC
+        LIMIT #{size}
+    </select>
+</mapper>
